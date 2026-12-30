@@ -1,0 +1,1183 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'dzikruelquddus@gmail.com';
+    }
+
+    function emailToInviteId(email) {
+      return email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    function isActiveStaffByEmail() {
+      return isVerifiedUser() &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/staff_users/$(emailToInviteId(request.auth.token.email))) &&
+        get(/databases/$(database)/documents/staff_users/$(emailToInviteId(request.auth.token.email))).data.active == true &&
+        get(/databases/$(database)/documents/staff_users/$(emailToInviteId(request.auth.token.email))).data.role in ['pembina', 'bendahara', 'bendahara_ra', 'bendahara_tpa', 'admin', 'kepala_tpa', 'guru'];
+    }
+
+    function isStaffAdminOrPembina() {
+      return isActiveStaffByEmail() &&
+        get(/databases/$(database)/documents/staff_users/$(emailToInviteId(request.auth.token.email))).data.role in ['admin', 'pembina', 'kepala_tpa'];
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || isStaffAdminOrPembina() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidRole(role) {
+      return role in ['pembina', 'bendahara', 'bendahara_ra', 'bendahara_tpa', 'admin', 'kepala_tpa', 'guru', 'wali'];
+    }
+
+    function isValidUnit(unit) {
+      return unit in ['RA', 'TPA'];
+    }
+
+    function isValidScopedUnit(unit) {
+      return unit in ['ALL', 'RA', 'TPA'];
+    }
+
+    function isFinanceStaff() {
+      return isAdmin() || (
+        isActiveStaffByEmail() &&
+        get(/databases/$(database)/documents/staff_users/$(emailToInviteId(request.auth.token.email))).data.role in ['bendahara', 'bendahara_ra', 'bendahara_tpa']
+      );
+    }
+
+    function isSchoolStaff() {
+      return isAdmin() || isActiveStaffByEmail();
+    }
+
+    function isValidDomainKey(key) {
+      return key in [
+        'students',
+        'teachers',
+        'bills',
+        'receipts',
+        'savingsTx',
+        'attendance',
+        'leaveNotices',
+        'journals',
+        'cashbook',
+        'announcements',
+        'academicCalendar',
+        'managementPhotos',
+        'accountsDirectory'
+      ];
+    }
+
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidBootstrapMeta(data) {
+      return data.keys().hasAll(['id', 'initialized', 'ownerUid', 'ownerEmail', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'initialized', 'ownerUid', 'ownerEmail', 'createdAt', 'updatedAt']) &&
+        data.id == 'staff_bootstrap' &&
+        data.initialized is bool &&
+        isValidId(data.ownerUid) &&
+        data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 160 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role is string && isValidRole(data.role) &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phone', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolWorkspace(data) {
+      return data.keys().hasAll(['id', 'name', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceMember(data) {
+      return data.keys().hasAll(['uid', 'workspaceId', 'username', 'displayName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'workspaceId', 'username', 'displayName', 'role', 'classGroup', 'active', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isValidId(data.workspaceId) &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 64 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role is string && isValidRole(data.role) &&
+        (!('classGroup' in data) || (data.classGroup is string && data.classGroup.size() <= 32)) &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceInvite(data) {
+      return data.keys().hasAll(['workspaceId', 'email', 'username', 'displayName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['workspaceId', 'email', 'username', 'displayName', 'role', 'classGroup', 'teacherId', 'studentIds', 'active', 'createdAt', 'updatedAt']) &&
+        isValidId(data.workspaceId) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 64 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role is string && isValidRole(data.role) &&
+        (!('classGroup' in data) || (data.classGroup is string && data.classGroup.size() <= 32)) &&
+        (!('teacherId' in data) || (data.teacherId is string && data.teacherId.size() <= 64)) &&
+        (!('studentIds' in data) || (data.studentIds is list && data.studentIds.size() <= 20 && (data.studentIds.size() == 0 || data.studentIds[0] is string))) &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function hasValidInviteForMember(workspaceId, memberData) {
+      return isVerifiedUser() &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)/invites/$(emailToInviteId(request.auth.token.email))) &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)/invites/$(emailToInviteId(request.auth.token.email))).data.email == request.auth.token.email.lower() &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)/invites/$(emailToInviteId(request.auth.token.email))).data.active == true &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)/invites/$(emailToInviteId(request.auth.token.email))).data.role == memberData.role;
+    }
+
+    function isValidWorkspaceDomain(data) {
+      return data.keys().hasAll(['workspaceId', 'domainKey', 'updatedBy', 'items', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['workspaceId', 'domainKey', 'updatedBy', 'items', 'createdAt', 'updatedAt']) &&
+        isValidId(data.workspaceId) &&
+        data.domainKey is string && isValidDomainKey(data.domainKey) &&
+        isValidId(data.updatedBy) &&
+        data.items is list &&
+        data.items.size() <= 500 &&
+        (data.items.size() == 0 || data.items[0] is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.active == true;
+    }
+
+    function isValidStaffUser(data) {
+      return data.keys().hasAll(['id', 'username', 'email', 'fullName', 'role', 'active', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'accountId', 'uid', 'username', 'email', 'fullName', 'role', 'unit', 'classGroup', 'teacherId', 'studentIds', 'active', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        (!('accountId' in data) || isValidId(data.accountId)) &&
+        (!('uid' in data) || isValidId(data.uid)) &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 64 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.role is string && isValidRole(data.role) &&
+        (!('unit' in data) || (data.unit is string && isValidScopedUnit(data.unit))) &&
+        (!('classGroup' in data) || (data.classGroup is string && data.classGroup.size() <= 32)) &&
+        (!('teacherId' in data) || (data.teacherId is string && data.teacherId.size() <= 64)) &&
+        (!('studentIds' in data) || (data.studentIds is list && data.studentIds.size() <= 20 && (data.studentIds.size() == 0 || data.studentIds[0] is string))) &&
+        data.active is bool &&
+        isValidId(data.updatedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWaliAccount(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'username', 'email', 'fullName', 'role', 'active', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'username', 'email', 'fullName', 'role', 'studentIds', 'active', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 64 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.role == 'wali' &&
+        (!('studentIds' in data) || (data.studentIds is list && data.studentIds.size() <= 20 && (data.studentIds.size() == 0 || data.studentIds[0] is string))) &&
+        data.active is bool &&
+        isValidId(data.updatedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceDomainMeta(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'initialized', 'itemCount', 'updatedAtMs', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'initialized', 'itemCount', 'updatedAtMs', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidDomainKey(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        data.initialized is bool &&
+        data.itemCount is number && data.itemCount >= 0 && data.itemCount <= 10000 &&
+        data.updatedAtMs is number && data.updatedAtMs >= 0 &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSantri(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'nis', 'nisn', 'name', 'nickname', 'gender', 'classGroup', 'birthPlaceDate', 'parentName', 'parentPhone', 'address', 'mandatorySavingsBalance', 'dailySavingsBalance', 'ekskulEnrolled', 'status', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'unit', 'nis', 'nisn', 'name', 'nickname', 'gender', 'classGroup', 'mengajiLevel', 'mengajiDetail', 'birthPlaceDate', 'parentName', 'parentPhone', 'parentPin', 'address', 'isParentPortalChild', 'mandatorySavingsBalance', 'dailySavingsBalance', 'ekskulEnrolled', 'status', 'academicYear', 'archived', 'archiveReason', 'archivedAt', 'photoUrl', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        (!('unit' in data) || (data.unit is string && isValidUnit(data.unit))) &&
+        data.nis is string && data.nis.size() <= 40 &&
+        data.nisn is string && data.nisn.size() <= 40 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+        data.nickname is string && data.nickname.size() <= 80 &&
+        data.gender in ['L', 'P'] &&
+        data.classGroup is string && data.classGroup.size() <= 32 &&
+        (!('mengajiLevel' in data) || (data.mengajiLevel is string && data.mengajiLevel in ["Al Qur'an", 'Iqro'])) &&
+        (!('mengajiDetail' in data) || (data.mengajiDetail is string && data.mengajiDetail.size() <= 120)) &&
+        data.birthPlaceDate is string && data.birthPlaceDate.size() <= 120 &&
+        data.parentName is string && data.parentName.size() <= 140 &&
+        data.parentPhone is string && data.parentPhone.size() <= 40 &&
+        (!('parentPin' in data) || (data.parentPin is string && data.parentPin.size() <= 12)) &&
+        data.address is string && data.address.size() <= 400 &&
+        (!('isParentPortalChild' in data) || data.isParentPortalChild is bool) &&
+        data.mandatorySavingsBalance is number &&
+        data.dailySavingsBalance is number &&
+        data.ekskulEnrolled is list && data.ekskulEnrolled.size() <= 20 && (data.ekskulEnrolled.size() == 0 || data.ekskulEnrolled[0] is string) &&
+        data.status in ['Aktif', 'Nonaktif'] &&
+        (!('academicYear' in data) || (data.academicYear is string && data.academicYear.size() <= 32)) &&
+        (!('archived' in data) || data.archived is bool) &&
+        (!('archiveReason' in data) || (data.archiveReason is string && data.archiveReason.size() <= 160)) &&
+        (!('archivedAt' in data) || (data.archivedAt is string && data.archivedAt.size() <= 40)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 160000)) &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGuru(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'nip', 'name', 'role', 'classGroup', 'phone', 'education', 'status', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'unit', 'nip', 'name', 'role', 'classGroup', 'classGroups', 'phone', 'email', 'pin', 'education', 'status', 'photoUrl', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        (!('unit' in data) || (data.unit is string && isValidUnit(data.unit))) &&
+        data.nip is string && data.nip.size() <= 64 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+        data.role is string && data.role.size() <= 80 &&
+        data.classGroup is string && data.classGroup.size() <= 32 &&
+        (!('classGroups' in data) || (
+          data.classGroups is list &&
+          data.classGroups.size() <= 24 &&
+          (data.classGroups.size() == 0 || (data.classGroups[0] is string && data.classGroups[0].size() <= 32))
+        )) &&
+        data.phone is string && data.phone.size() <= 40 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        (!('pin' in data) || (data.pin is string && data.pin.size() <= 12)) &&
+        data.education is string && data.education.size() <= 140 &&
+        data.status in ['Aktif', 'Nonaktif'] &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 160000)) &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAbsensi(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'studentId', 'date', 'status', 'monthlySummary', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'unit', 'studentId', 'date', 'status', 'arrivalTime', 'pickupTime', 'pickupBy', 'note', 'weeklyLog', 'monthlySummary', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        (!('unit' in data) || (data.unit is string && isValidUnit(data.unit))) &&
+        isValidId(data.studentId) &&
+        data.date is string && data.date.size() <= 32 &&
+        data.status is string && data.status.size() <= 32 &&
+        (!('arrivalTime' in data) || (data.arrivalTime is string && data.arrivalTime.size() <= 32)) &&
+        (!('pickupTime' in data) || (data.pickupTime is string && data.pickupTime.size() <= 32)) &&
+        (!('pickupBy' in data) || (data.pickupBy is string && data.pickupBy.size() <= 120)) &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+        (!('weeklyLog' in data) || data.weeklyLog is map) &&
+        data.monthlySummary is map &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTagihan(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'studentId', 'month', 'category', 'title', 'description', 'amount', 'dueDate', 'status', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'unit', 'studentId', 'month', 'category', 'title', 'description', 'amount', 'dueDate', 'status', 'paidAt', 'paymentMethod', 'receiptNo', 'submittedAt', 'transferProofImage', 'transferProofFileName', 'transferSenderName', 'paymentBatchId', 'rejectionReason', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        (!('unit' in data) || (data.unit is string && isValidUnit(data.unit))) &&
+        isValidId(data.studentId) &&
+        data.month is string && data.month.size() <= 40 &&
+        data.category is string && data.category.size() <= 64 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.description is string && data.description.size() <= 500 &&
+        data.amount is number &&
+        data.dueDate is string && data.dueDate.size() <= 32 &&
+        data.status is string && data.status.size() <= 80 &&
+        (!('paidAt' in data) || (data.paidAt is string && data.paidAt.size() <= 64)) &&
+        (!('paymentMethod' in data) || (data.paymentMethod is string && data.paymentMethod.size() <= 80)) &&
+        (!('receiptNo' in data) || (data.receiptNo is string && data.receiptNo.size() <= 80)) &&
+        (!('submittedAt' in data) || (data.submittedAt is string && data.submittedAt.size() <= 64)) &&
+        (!('transferProofImage' in data) || (data.transferProofImage is string && data.transferProofImage.size() <= 140000)) &&
+        (!('transferProofFileName' in data) || (data.transferProofFileName is string && data.transferProofFileName.size() <= 200)) &&
+        (!('transferSenderName' in data) || (data.transferSenderName is string && data.transferSenderName.size() <= 140)) &&
+        (!('paymentBatchId' in data) || (data.paymentBatchId is string && data.paymentBatchId.size() <= 80)) &&
+        (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 500)) &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTabunganSantri(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'studentId', 'mandatoryBalance', 'dailyBalance', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'unit', 'studentId', 'mandatoryBalance', 'dailyBalance', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        (!('unit' in data) || (data.unit is string && isValidUnit(data.unit))) &&
+        isValidId(data.studentId) &&
+        data.mandatoryBalance is number &&
+        data.dailyBalance is number &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMutasiTabungan(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'studentId', 'date', 'time', 'savingsType', 'direction', 'amount', 'balanceAfter', 'note', 'recordedBy', 'validationStatus', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'unit', 'studentId', 'date', 'time', 'savingsType', 'direction', 'amount', 'balanceAfter', 'note', 'recordedBy', 'validationStatus', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        (!('unit' in data) || (data.unit is string && isValidUnit(data.unit))) &&
+        isValidId(data.studentId) &&
+        data.date is string && data.date.size() <= 32 &&
+        data.time is string && data.time.size() <= 32 &&
+        data.savingsType is string && data.savingsType.size() <= 40 &&
+        data.direction in ['Masuk', 'Keluar'] &&
+        data.amount is number &&
+        data.balanceAfter is number &&
+        data.note is string && data.note.size() <= 400 &&
+        data.recordedBy is string && data.recordedBy.size() <= 140 &&
+        data.validationStatus is string && data.validationStatus.size() <= 40 &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBukuKas(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'date', 'time', 'category', 'type', 'description', 'amount', 'referenceNo', 'recordedBy', 'verified', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'unit', 'date', 'time', 'category', 'type', 'description', 'amount', 'referenceNo', 'recordedBy', 'verified', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        (!('unit' in data) || (data.unit is string && isValidUnit(data.unit))) &&
+        data.date is string && data.date.size() <= 32 &&
+        data.time is string && data.time.size() <= 32 &&
+        data.category is string && data.category.size() <= 64 &&
+        data.type in ['Masuk', 'Keluar'] &&
+        data.description is string && data.description.size() <= 500 &&
+        data.amount is number &&
+        data.referenceNo is string && data.referenceNo.size() <= 80 &&
+        data.recordedBy is string && data.recordedBy.size() <= 140 &&
+        data.verified is bool &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPengumuman(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'title', 'content', 'date', 'target', 'author', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'unit', 'title', 'content', 'date', 'target', 'author', 'archived', 'archivedAt', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        (!('unit' in data) || (data.unit is string && isValidScopedUnit(data.unit))) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 4000 &&
+        data.date is string && data.date.size() <= 32 &&
+        data.target is string && data.target.size() <= 64 &&
+        data.author is string && data.author.size() <= 140 &&
+        (!('archived' in data) || data.archived is bool) &&
+        (!('archivedAt' in data) || (data.archivedAt is string && data.archivedAt.size() <= 64)) &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidKalenderAkademik(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'title', 'description', 'startDate', 'endDate', 'category', 'academicYear', 'semester', 'target', 'isHoliday', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'unit', 'title', 'description', 'startDate', 'endDate', 'category', 'academicYear', 'semester', 'target', 'location', 'isHoliday', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        (!('unit' in data) || (data.unit is string && isValidScopedUnit(data.unit))) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.description is string && data.description.size() <= 2000 &&
+        data.startDate is string && data.startDate.size() >= 8 && data.startDate.size() <= 32 &&
+        data.endDate is string && data.endDate.size() >= 8 && data.endDate.size() <= 32 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 64 &&
+        data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 32 &&
+        data.semester in ['Ganjil', 'Genap'] &&
+        data.target is string && data.target.size() >= 1 && data.target.size() <= 64 &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 160)) &&
+        data.isHoliday is bool &&
+        data.createdBy is string && data.createdBy.size() <= 140 &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotifikasi(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'title', 'body', 'category', 'targetRoles', 'actorName', 'readBy', 'createdAtMs', 'createdAtIso', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'unit', 'title', 'body', 'category', 'targetRoles', 'targetAccountIds', 'targetStudentIds', 'targetClassGroups', 'actorName', 'readBy', 'createdAtMs', 'createdAtIso', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        (!('unit' in data) || (data.unit is string && isValidScopedUnit(data.unit))) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+        data.category is string && data.category.size() <= 40 &&
+        data.targetRoles is list && data.targetRoles.size() <= 10 && (data.targetRoles.size() == 0 || data.targetRoles[0] is string) &&
+        (!('targetAccountIds' in data) || (data.targetAccountIds is list && data.targetAccountIds.size() <= 50 && (data.targetAccountIds.size() == 0 || data.targetAccountIds[0] is string))) &&
+        (!('targetStudentIds' in data) || (data.targetStudentIds is list && data.targetStudentIds.size() <= 50 && (data.targetStudentIds.size() == 0 || data.targetStudentIds[0] is string))) &&
+        (!('targetClassGroups' in data) || (data.targetClassGroups is list && data.targetClassGroups.size() <= 10 && (data.targetClassGroups.size() == 0 || data.targetClassGroups[0] is string))) &&
+        data.actorName is string && data.actorName.size() <= 140 &&
+        data.readBy is list && data.readBy.size() <= 200 && (data.readBy.size() == 0 || data.readBy[0] is string) &&
+        data.createdAtMs is number &&
+        data.createdAtIso is string && data.createdAtIso.size() <= 64 &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidIzinSantri(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'studentId', 'studentName', 'classGroup', 'parentName', 'date', 'type', 'reason', 'submittedAt', 'confirmedByTeacher', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'unit', 'studentId', 'studentName', 'classGroup', 'parentName', 'date', 'type', 'reason', 'submittedAt', 'confirmedByTeacher', 'confirmedAt', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        (!('unit' in data) || (data.unit is string && isValidUnit(data.unit))) &&
+        isValidId(data.studentId) &&
+        data.studentName is string && data.studentName.size() <= 140 &&
+        data.classGroup is string && data.classGroup.size() <= 32 &&
+        data.parentName is string && data.parentName.size() <= 140 &&
+        data.date is string && data.date.size() <= 32 &&
+        data.type in ['Sakit', 'Izin'] &&
+        data.reason is string && data.reason.size() <= 500 &&
+        data.submittedAt is string && data.submittedAt.size() <= 64 &&
+        data.confirmedByTeacher is bool &&
+        (!('confirmedAt' in data) || (data.confirmedAt is string && data.confirmedAt.size() <= 64)) &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidJurnalHarian(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'studentId', 'date', 'teacherName', 'hafalan', 'iqraProgress', 'mood', 'activityNote', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'unit', 'studentId', 'date', 'teacherName', 'hafalan', 'iqraProgress', 'mood', 'activityNote', 'setoranType', 'setoranDetail', 'setoranQuality', 'bukuPenghubungNote', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        (!('unit' in data) || (data.unit is string && isValidUnit(data.unit))) &&
+        isValidId(data.studentId) &&
+        data.date is string && data.date.size() <= 32 &&
+        data.teacherName is string && data.teacherName.size() <= 140 &&
+        data.hafalan is string && data.hafalan.size() <= 300 &&
+        data.iqraProgress is string && data.iqraProgress.size() <= 200 &&
+        data.mood is string && data.mood.size() <= 64 &&
+        data.activityNote is string && data.activityNote.size() <= 1000 &&
+        (!('setoranType' in data) || (data.setoranType is string && data.setoranType.size() <= 32)) &&
+        (!('setoranDetail' in data) || (data.setoranDetail is string && data.setoranDetail.size() <= 300)) &&
+        (!('setoranQuality' in data) || (data.setoranQuality is string && data.setoranQuality.size() <= 40)) &&
+        (!('bukuPenghubungNote' in data) || (data.bukuPenghubungNote is string && data.bukuPenghubungNote.size() <= 1000)) &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidKuitansi(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'receiptNo', 'studentId', 'studentName', 'classGroup', 'parentName', 'paidAt', 'paymentMethod', 'items', 'totalAmount', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'unit', 'receiptNo', 'studentId', 'studentName', 'classGroup', 'parentName', 'paidAt', 'paymentMethod', 'items', 'totalAmount', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        (!('unit' in data) || (data.unit is string && isValidUnit(data.unit))) &&
+        data.receiptNo is string && data.receiptNo.size() <= 80 &&
+        isValidId(data.studentId) &&
+        data.studentName is string && data.studentName.size() <= 140 &&
+        data.classGroup is string && data.classGroup.size() <= 32 &&
+        data.parentName is string && data.parentName.size() <= 140 &&
+        data.paidAt is string && data.paidAt.size() <= 64 &&
+        data.paymentMethod is string && data.paymentMethod.size() <= 80 &&
+        data.items is list && data.items.size() <= 50 && (data.items.size() == 0 || data.items[0] is map) &&
+        data.totalAmount is number &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPengaturanYayasan(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'photos', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'photos', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        data.photos is map &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPushSubscription(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'accountId', 'role', 'endpoint', 'p256dh', 'auth', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'accountId', 'role', 'studentIds', 'classGroup', 'endpoint', 'p256dh', 'auth', 'userAgent', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.workspaceId == 'ra-miftahul-jannah' &&
+        data.accountId is string && data.accountId.size() <= 128 &&
+        isValidRole(data.role) &&
+        (!('studentIds' in data) || (data.studentIds is list && data.studentIds.size() <= 20 && (data.studentIds.size() == 0 || data.studentIds[0] is string))) &&
+        (!('classGroup' in data) || (data.classGroup is string && data.classGroup.size() <= 32)) &&
+        data.endpoint is string && data.endpoint.size() <= 600 &&
+        data.p256dh is string && data.p256dh.size() <= 300 &&
+        data.auth is string && data.auth.size() <= 200 &&
+        (!('userAgent' in data) || (data.userAgent is string && data.userAgent.size() <= 300)) &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    // 0. One-time bootstrap metadata for first staff login
+    match /app_meta/{metaId} {
+      allow get: if isVerifiedUser() && isValidId(metaId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(metaId) &&
+        metaId == 'staff_bootstrap' &&
+        !exists(/databases/$(database)/documents/app_meta/staff_bootstrap) &&
+        isValidBootstrapMeta(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(metaId) &&
+        isAdmin() &&
+        isValidBootstrapMeta(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(metaId) && isBootstrappedAdmin();
+    }
+
+    // 1. Admins marker collection
+    match /admins/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidAdminMarker(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        (
+          isBootstrappedAdmin() ||
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            !exists(/databases/$(database)/documents/app_meta/staff_bootstrap) &&
+            existsAfter(/databases/$(database)/documents/app_meta/staff_bootstrap)
+          )
+        );
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(userId) && isBootstrappedAdmin();
+    }
+
+    // 2. Public user role profiles (no PII)
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (isOwner(userId) && incoming().role == 'wali' && incoming().active == true) ||
+          isAdmin()
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().active == existing().active &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(userId) && isAdmin();
+
+      // 3. Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid);
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isValidUserPrivateInfo(incoming()) &&
+          incoming().uid == userId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isOwner(userId) || isAdmin());
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isValidUserPrivateInfo(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // 4. Master School Workspace (retained for compatibility)
+    match /workspaces/{workspaceId} {
+      allow get: if isVerifiedUser() && isValidId(workspaceId) && (isWorkspaceMember(workspaceId) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(workspaceId) &&
+        isValidSchoolWorkspace(incoming()) &&
+        incoming().id == workspaceId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerifiedUser() &&
+        isValidId(workspaceId) &&
+        isValidSchoolWorkspace(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(workspaceId) && isBootstrappedAdmin();
+
+      match /members/{memberId} {
+        allow get: if isVerifiedUser() && isValidId(workspaceId) && isValidId(memberId) && (isOwner(memberId) || isAdmin());
+        allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid);
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(memberId) &&
+          isValidWorkspaceMember(incoming()) &&
+          incoming().workspaceId == workspaceId &&
+          incoming().uid == memberId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+          (
+            isAdmin() ||
+            (isOwner(memberId) && incoming().role == 'wali' && incoming().active == true) ||
+            (isOwner(memberId) && incoming().active == true && hasValidInviteForMember(workspaceId, incoming()))
+          );
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(memberId) &&
+          isValidWorkspaceMember(incoming()) &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+          (
+            isAdmin() ||
+            (
+              isOwner(memberId) &&
+              incoming().role == existing().role &&
+              incoming().active == existing().active &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+            ) ||
+            (
+              isOwner(memberId) &&
+              incoming().active == true &&
+              hasValidInviteForMember(workspaceId, incoming()) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'username', 'role', 'classGroup', 'active', 'updatedAt'])
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(workspaceId) && isValidId(memberId) && isAdmin();
+      }
+
+      match /invites/{inviteId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(inviteId) &&
+          (isAdmin() || (request.auth.token.email is string && existing().email == request.auth.token.email.lower()));
+        allow list: if isBootstrappedAdmin();
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(inviteId) &&
+          isValidWorkspaceInvite(incoming()) &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+          isAdmin();
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(inviteId) &&
+          isValidWorkspaceInvite(incoming()) &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+          isAdmin() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'username', 'displayName', 'role', 'classGroup', 'teacherId', 'studentIds', 'active', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(workspaceId) && isValidId(inviteId) && isAdmin();
+      }
+
+      match /domains/{domainId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(domainId) &&
+          (
+            (domainId == 'accountsDirectory' && isAdmin()) ||
+            (domainId != 'accountsDirectory' && (isWorkspaceMember(workspaceId) || isAdmin()))
+          );
+        allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().updatedBy == request.auth.uid);
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(domainId) &&
+          isValidWorkspaceDomain(incoming()) &&
+          incoming().workspaceId == workspaceId &&
+          incoming().domainKey == domainId &&
+          incoming().updatedBy == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+          (
+            (domainId == 'accountsDirectory' && isAdmin()) ||
+            (domainId != 'accountsDirectory' && (isWorkspaceMember(workspaceId) || isAdmin()))
+          );
+        allow update: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(domainId) &&
+          isValidWorkspaceDomain(incoming()) &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().domainKey == existing().domainKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().updatedBy == request.auth.uid &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+          (
+            (domainId == 'accountsDirectory' && isAdmin()) ||
+            (domainId != 'accountsDirectory' && (isWorkspaceMember(workspaceId) || isAdmin()))
+          ) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['items', 'updatedBy', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(workspaceId) && isValidId(domainId) && isAdmin();
+      }
+    }
+
+    // 5. Authorized Gmail staff registry (staff_users)
+    match /staff_users/{staffId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(staffId) &&
+        (isAdmin() || (request.auth.token.email is string && existing().email == request.auth.token.email.lower()));
+      allow list: if isVerifiedUser() &&
+        (isAdmin() || (request.auth.token.email is string && existing().email == request.auth.token.email.lower()));
+      allow create: if isVerifiedUser() &&
+        isValidId(staffId) &&
+        isValidStaffUser(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().role == 'admin' &&
+            incoming().email == request.auth.token.email.lower() &&
+            !exists(/databases/$(database)/documents/app_meta/staff_bootstrap) &&
+            existsAfter(/databases/$(database)/documents/app_meta/staff_bootstrap)
+          )
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(staffId) &&
+        isValidStaffUser(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(staffId) && isAdmin();
+    }
+
+    // 5b. Admin-managed parent/guardian account directory (wali_accounts)
+    match /wali_accounts/{accountId} {
+      allow get: if isValidId(accountId) && isAdmin();
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isAdmin();
+      allow create: if isValidId(accountId) &&
+        isAdmin() &&
+        isValidWaliAccount(incoming()) &&
+        incoming().id == accountId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(accountId) &&
+        isAdmin() &&
+        isValidWaliAccount(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(accountId) && isAdmin();
+    }
+
+    // 5c. Per-domain initialization & update timestamps (prevents demo resurrection)
+    match /workspace_domain_meta/{domainKey} {
+      allow get: if isValidId(domainKey) && isValidDomainKey(domainKey) && isSchoolStaff();
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isSchoolStaff();
+      allow create: if isValidId(domainKey) &&
+        isValidDomainKey(domainKey) &&
+        isSchoolStaff() &&
+        isValidWorkspaceDomainMeta(incoming()) &&
+        incoming().id == domainKey &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(domainKey) &&
+        isValidDomainKey(domainKey) &&
+        isSchoolStaff() &&
+        isValidWorkspaceDomainMeta(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(domainKey) && isValidDomainKey(domainKey) && isAdmin();
+    }
+
+    // 6. Real-Time Operational Collections
+    match /santri/{studentId} {
+      allow get: if isValidId(studentId) && isSchoolStaff();
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isSchoolStaff();
+      allow create: if isValidId(studentId) &&
+        isSchoolStaff() &&
+        isValidSantri(incoming()) &&
+        incoming().id == studentId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(studentId) &&
+        isSchoolStaff() &&
+        isValidSantri(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(studentId) && isAdmin();
+    }
+
+    match /guru_ra/{teacherId} {
+      allow get: if isValidId(teacherId) && isSchoolStaff();
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isSchoolStaff();
+      allow create: if isValidId(teacherId) &&
+        isAdmin() &&
+        isValidGuru(incoming()) &&
+        incoming().id == teacherId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(teacherId) &&
+        isValidGuru(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isSchoolStaff() && incoming().diff(existing()).affectedKeys().hasOnly(['photoUrl', 'updatedBy', 'updatedAt']))
+        );
+      allow delete: if isValidId(teacherId) && isAdmin();
+    }
+
+    match /absensi_harian/{attendanceId} {
+      allow get: if isValidId(attendanceId) && isSchoolStaff();
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isSchoolStaff();
+      allow create: if isValidId(attendanceId) &&
+        isSchoolStaff() &&
+        isValidAbsensi(incoming()) &&
+        incoming().id == attendanceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(attendanceId) &&
+        isSchoolStaff() &&
+        isValidAbsensi(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(attendanceId) && isAdmin();
+    }
+
+    match /tagihan_spp/{billId} {
+      allow get: if isValidId(billId) && isSchoolStaff();
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isSchoolStaff();
+      allow create: if isValidId(billId) &&
+        isFinanceStaff() &&
+        isValidTagihan(incoming()) &&
+        incoming().id == billId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(billId) &&
+        isFinanceStaff() &&
+        isValidTagihan(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(billId) && isFinanceStaff();
+    }
+
+    match /tabungan_santri/{savingsId} {
+      allow get: if isValidId(savingsId) && isSchoolStaff();
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isSchoolStaff();
+      allow create: if isValidId(savingsId) &&
+        isSchoolStaff() &&
+        isValidTabunganSantri(incoming()) &&
+        incoming().id == savingsId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(savingsId) &&
+        isSchoolStaff() &&
+        isValidTabunganSantri(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(savingsId) && isFinanceStaff();
+    }
+
+    match /mutasi_tabungan/{txId} {
+      allow get: if isValidId(txId) && isSchoolStaff();
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isSchoolStaff();
+      allow create: if isValidId(txId) &&
+        isSchoolStaff() &&
+        isValidMutasiTabungan(incoming()) &&
+        incoming().id == txId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(txId) &&
+        isSchoolStaff() &&
+        isValidMutasiTabungan(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(txId) && isFinanceStaff();
+    }
+
+    match /buku_kas_yayasan/{entryId} {
+      allow get: if isValidId(entryId) && isFinanceStaff();
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isFinanceStaff();
+      allow create: if isValidId(entryId) &&
+        isFinanceStaff() &&
+        isValidBukuKas(incoming()) &&
+        incoming().id == entryId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(entryId) &&
+        isFinanceStaff() &&
+        isValidBukuKas(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(entryId) && isFinanceStaff();
+    }
+
+    match /pengumuman/{announcementId} {
+      allow get: if isValidId(announcementId) && (isSchoolStaff() || isWorkspaceMember('ra-miftahul-jannah'));
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && (isSchoolStaff() || isWorkspaceMember('ra-miftahul-jannah'));
+      allow create: if isValidId(announcementId) &&
+        isFinanceStaff() &&
+        isValidPengumuman(incoming()) &&
+        incoming().id == announcementId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(announcementId) &&
+        isFinanceStaff() &&
+        isValidPengumuman(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(announcementId) && isFinanceStaff();
+    }
+
+    match /kalender_akademik/{eventId} {
+      allow get: if isValidId(eventId) && (isSchoolStaff() || isWorkspaceMember('ra-miftahul-jannah'));
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && (isSchoolStaff() || isWorkspaceMember('ra-miftahul-jannah'));
+      allow create: if isValidId(eventId) &&
+        isAdmin() &&
+        isValidKalenderAkademik(incoming()) &&
+        incoming().id == eventId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(eventId) &&
+        isAdmin() &&
+        isValidKalenderAkademik(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    match /notifikasi/{notificationId} {
+      allow get: if isValidId(notificationId) && isSchoolStaff();
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isSchoolStaff();
+      allow create: if isValidId(notificationId) &&
+        isSchoolStaff() &&
+        isValidNotifikasi(incoming()) &&
+        incoming().id == notificationId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(notificationId) &&
+        isSchoolStaff() &&
+        isValidNotifikasi(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(notificationId) && isSchoolStaff();
+    }
+
+    match /izin_santri/{leaveId} {
+      allow get: if isValidId(leaveId) && isSchoolStaff();
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isSchoolStaff();
+      allow create: if isValidId(leaveId) &&
+        isSchoolStaff() &&
+        isValidIzinSantri(incoming()) &&
+        incoming().id == leaveId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(leaveId) &&
+        isSchoolStaff() &&
+        isValidIzinSantri(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(leaveId) && isAdmin();
+    }
+
+    match /jurnal_harian/{journalId} {
+      allow get: if isValidId(journalId) && isSchoolStaff();
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isSchoolStaff();
+      allow create: if isValidId(journalId) &&
+        isSchoolStaff() &&
+        isValidJurnalHarian(incoming()) &&
+        incoming().id == journalId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(journalId) &&
+        isSchoolStaff() &&
+        isValidJurnalHarian(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(journalId) && isAdmin();
+    }
+
+    match /kuitansi_pembayaran/{receiptId} {
+      allow get: if isValidId(receiptId) && isSchoolStaff();
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isSchoolStaff();
+      allow create: if isValidId(receiptId) &&
+        isFinanceStaff() &&
+        isValidKuitansi(incoming()) &&
+        incoming().id == receiptId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(receiptId) &&
+        isFinanceStaff() &&
+        isValidKuitansi(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(receiptId) && isFinanceStaff();
+    }
+
+    match /pengaturan_yayasan/{settingId} {
+      allow get: if isValidId(settingId) && (isSchoolStaff() || isWorkspaceMember('ra-miftahul-jannah'));
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && (isSchoolStaff() || isWorkspaceMember('ra-miftahul-jannah'));
+      allow create: if isValidId(settingId) &&
+        isFinanceStaff() &&
+        isValidPengaturanYayasan(incoming()) &&
+        incoming().id == settingId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) &&
+        isFinanceStaff() &&
+        isValidPengaturanYayasan(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    match /push_subscriptions/{subId} {
+      allow get: if isValidId(subId) && isSchoolStaff();
+      allow list: if isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isSchoolStaff();
+      allow create: if isValidId(subId) &&
+        isSchoolStaff() &&
+        isValidPushSubscription(incoming()) &&
+        incoming().id == subId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(subId) &&
+        isSchoolStaff() &&
+        isValidPushSubscription(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(subId) && isSchoolStaff();
+    }
+
+    // 7. Optional legacy collections for admin-only unit migration
+    match /guru_tpa/{teacherId} {
+      allow get: if isValidId(teacherId) && isAdmin();
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /kelas/{kelasId} {
+      allow get: if isValidId(kelasId) && isAdmin();
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().workspaceId == 'ra-miftahul-jannah' && isAdmin());
+      allow create, delete: if false;
+      allow update: if isValidId(kelasId) &&
+        isAdmin() &&
+        incoming().unit is string &&
+        isValidUnit(incoming().unit) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['unit', 'updatedBy', 'updatedAt']);
+    }
+  }
+}

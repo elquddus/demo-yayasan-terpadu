@@ -1,0 +1,231 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-serif: 'Playfair Display', Georgia, Cambria, serif;
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+    /* Yayasan Cendekia Nusantara Master Palette: Warm Cream, Navy Blue, Sky Blue */
+    --mj-cream: #FDFBF7;
+    --mj-surface: #FFFFFF;
+    --mj-border: #E5E0D5;
+    --mj-emerald-dark: #0F2A4A;
+    --mj-emerald: #173B66;
+    --mj-tpa: #0284C7;
+    --mj-ra: #0F2A4A;
+    --mj-gold: #0EA5E9;
+    --mj-gold-soft: #38BDF8;
+    --mj-terracotta: #0EA5E9;
+    --mj-terracotta-hover: #0284C7;
+    --mj-ink: #0F2A4A;
+    --mj-muted: #52647A;
+  }
+
+  html,
+  body {
+    touch-action: pan-x pan-y;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--mj-cream);
+    color: var(--mj-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+
+  h1, h2 {
+    font-family: var(--font-serif);
+    letter-spacing: -0.015em;
+  }
+
+  h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+/* Prevent mobile/PWA browser auto-zoom when focusing form fields while preserving larger inputs */
+@media (max-width: 1024px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.text-lg):not(.text-xl):not(.text-2xl):not(.text-3xl),
+  select:not(.text-lg):not(.text-xl):not(.text-2xl):not(.text-3xl),
+  textarea:not(.text-lg):not(.text-xl):not(.text-2xl):not(.text-3xl) {
+    font-size: 16px;
+  }
+}
+
+.font-serif-brand {
+  font-family: var(--font-serif);
+  letter-spacing: -0.015em;
+}
+
+/* Delicate 8-point Islamic geometric star lattice on Warm Cream (#FDFBF7) */
+.bg-islamic-pattern {
+  background-color: #FDFBF7;
+  background-image: url("data:image/svg+xml,%3Csvg width='72' height='72' viewBox='0 0 72 72' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%230F2A4A' stroke-opacity='0.06' stroke-width='0.9'%3E%3Cpath d='M36 6 L43 29 L66 36 L43 43 L36 66 L29 43 L6 36 L29 29 Z'/%3E%3Cpath d='M15 15 L36 22 L57 15 L50 36 L57 57 L36 50 L15 57 L22 36 Z'/%3E%3Ccircle cx='36' cy='36' r='5'/%3E%3Cpath d='M0 0 L15 15 M72 0 L57 15 M0 72 L15 57 M72 72 L57 57'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+@layer components {
+  .bg-islamic-pattern-dark {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .bg-islamic-pattern-dark::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg width='68' height='68' viewBox='0 0 68 68' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%237DD3FC' stroke-opacity='0.12' stroke-width='0.85'%3E%3Cpath d='M34 5 L40.5 27.5 L63 34 L40.5 40.5 L34 63 L27.5 40.5 L5 34 L27.5 27.5 Z'/%3E%3Cpath d='M14 14 L34 20.5 L54 14 L47.5 34 L54 54 L34 47.5 L14 54 L20.5 34 Z'/%3E%3Ccircle cx='34' cy='34' r='4.5'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 68px 68px;
+  }
+
+  .bg-islamic-pattern-dark > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .bg-islamic-pattern-sidebar {
+    background-image: url("data:image/svg+xml,%3Csvg width='68' height='68' viewBox='0 0 68 68' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%237DD3FC' stroke-opacity='0.1' stroke-width='0.85'%3E%3Cpath d='M34 5 L40.5 27.5 L63 34 L40.5 40.5 L34 63 L27.5 40.5 L5 34 L27.5 27.5 Z'/%3E%3Cpath d='M14 14 L34 20.5 L54 14 L47.5 34 L54 54 L34 47.5 L14 54 L20.5 34 Z'/%3E%3Ccircle cx='34' cy='34' r='4.5'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 68px 68px;
+    background-repeat: repeat;
+  }
+
+  .bg-islamic-pattern-navy-soft {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .bg-islamic-pattern-navy-soft::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg width='84' height='84' viewBox='0 0 84 84' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%2338BDF8' stroke-opacity='0.11' stroke-width='0.9'%3E%3Cpath d='M42 6 L50 34 L78 42 L50 50 L42 78 L34 50 L6 42 L34 34 Z'/%3E%3Cpath d='M18 18 L42 26 L66 18 L58 42 L66 66 L42 58 L18 66 L26 42 Z'/%3E%3Ccircle cx='42' cy='42' r='6'/%3E%3Cpath d='M0 0 L18 18 M84 0 L66 18 M0 84 L18 66 M84 84 L66 66'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 84px 84px;
+    mask-image: radial-gradient(circle at 88% 12%, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.25) 45%, rgba(0, 0, 0, 0.7) 100%);
+    -webkit-mask-image: radial-gradient(circle at 88% 12%, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.25) 45%, rgba(0, 0, 0, 0.7) 100%);
+  }
+
+  .bg-islamic-pattern-navy-soft > * {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* Clean warm foundation card surface */
+.mj-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E5E0D5;
+  border-radius: 1rem;
+}
+
+/* Signature Navy Blue + Sky Blue top accent bar */
+.mj-top-ribbon {
+  background: linear-gradient(90deg, #0F2A4A 0%, #173B66 35%, #0EA5E9 55%, #173B66 75%, #0F2A4A 100%);
+}
+
+/* Primary Sky Blue CTA button */
+.mj-cta {
+  background-color: #0EA5E9;
+  color: #FFFFFF;
+  transition: background-color 180ms ease, transform 120ms ease, box-shadow 180ms ease;
+}
+
+.mj-cta:hover:not(:disabled) {
+  background-color: #0284C7;
+}
+
+/* Harmonize card borders on Warm Cream (#FDFBF7) canvas */
+.mj-theme-scope .border-slate-200,
+.mj-theme-scope .border-slate-200\/80 {
+  border-color: #E5E0D5;
+}
+
+.mj-theme-scope .border-slate-100 {
+  border-color: #F0EBE1;
+}
+
+.mj-theme-scope .bg-slate-50 {
+  background-color: #F8F5EE;
+}
+
+.mj-theme-scope .bg-slate-50\/80 {
+  background-color: rgba(248, 245, 238, 0.85);
+}
+
+.mj-theme-scope .text-slate-900 {
+  color: #0F2A4A;
+}
+
+.mj-theme-scope .text-slate-500 {
+  color: #52647A;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 16mm;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  body.notulen-printing {
+    background: #ffffff !important;
+  }
+
+  body.notulen-printing * {
+    visibility: hidden;
+  }
+
+  body.notulen-printing .notulen-print-sheet,
+  body.notulen-printing .notulen-print-sheet * {
+    visibility: visible;
+  }
+
+  body.notulen-printing .notulen-print-sheet {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+}

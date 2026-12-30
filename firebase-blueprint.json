@@ -1,0 +1,681 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted administrator marker document keyed by user UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "BootstrapMeta": {
+      "title": "BootstrapMeta",
+      "description": "Tracks one-time initialization of the first Pembina/Admin account in staff_users.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "initialized": {
+          "type": "boolean"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "initialized", "ownerUid", "ownerEmail", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public role and display metadata for an authenticated user without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["pembina", "bendahara", "bendahara_ra", "bendahara_tpa", "admin", "kepala_tpa", "guru", "wali"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for user email and phone number.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "SchoolWorkspace": {
+      "title": "SchoolWorkspace",
+      "description": "Master workspace container for RA Miftahul Jannah / Yayasan Miftahul Jannah.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "ownerId", "createdAt", "updatedAt"]
+    },
+    "WorkspaceMember": {
+      "title": "WorkspaceMember",
+      "description": "Authorized member entry binding a UID and role to a school workspace.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["pembina", "bendahara", "bendahara_ra", "bendahara_tpa", "admin", "kepala_tpa", "guru", "wali"]
+        },
+        "classGroup": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "workspaceId", "username", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "WorkspaceInvite": {
+      "title": "WorkspaceInvite",
+      "description": "Admin-managed role invitation binding an authorized verified email to a school role.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["pembina", "bendahara", "bendahara_ra", "bendahara_tpa", "admin", "kepala_tpa", "guru", "wali"]
+        },
+        "classGroup": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "teacherId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "studentIds": {
+          "type": "array"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["workspaceId", "email", "username", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "WorkspaceDomain": {
+      "title": "WorkspaceDomain",
+      "description": "Legacy structured domain record list.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "domainKey": {
+          "type": "string"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "items": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["workspaceId", "domainKey", "updatedBy", "items", "createdAt", "updatedAt"]
+    },
+    "StaffUser": {
+      "title": "StaffUser",
+      "description": "Authorized Gmail staff & foundation account directory entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["pembina", "bendahara", "bendahara_ra", "bendahara_tpa", "admin", "kepala_tpa", "guru", "wali"] },
+        "unit": { "type": "string", "enum": ["ALL", "RA", "TPA"] },
+        "classGroup": { "type": "string", "maxLength": 32 },
+        "teacherId": { "type": "string", "maxLength": 64 },
+        "studentIds": { "type": "array" },
+        "active": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "username", "email", "fullName", "role", "active", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "SantriRecord": {
+      "title": "SantriRecord",
+      "description": "Student master data including parent WhatsApp phone, 6-digit PIN, and savings balances.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "unit": { "type": "string", "enum": ["RA", "TPA"] },
+        "nis": { "type": "string", "maxLength": 40 },
+        "nisn": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "nickname": { "type": "string", "maxLength": 80 },
+        "gender": { "type": "string", "enum": ["L", "P"] },
+        "classGroup": { "type": "string", "maxLength": 32 },
+        "mengajiLevel": { "type": "string", "enum": ["Al Qur'an", "Iqro"] },
+        "mengajiDetail": { "type": "string", "maxLength": 120 },
+        "birthPlaceDate": { "type": "string", "maxLength": 120 },
+        "parentName": { "type": "string", "maxLength": 140 },
+        "parentPhone": { "type": "string", "maxLength": 40 },
+        "parentPin": { "type": "string", "maxLength": 12 },
+        "address": { "type": "string", "maxLength": 400 },
+        "isParentPortalChild": { "type": "boolean" },
+        "mandatorySavingsBalance": { "type": "number" },
+        "dailySavingsBalance": { "type": "number" },
+        "ekskulEnrolled": { "type": "array" },
+        "status": { "type": "string", "enum": ["Aktif", "Nonaktif"] },
+        "academicYear": { "type": "string", "maxLength": 32 },
+        "archived": { "type": "boolean" },
+        "archiveReason": { "type": "string", "maxLength": 160 },
+        "archivedAt": { "type": "string", "maxLength": 40 },
+        "photoUrl": { "type": "string", "maxLength": 160000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "name", "classGroup", "parentPhone", "status", "updatedBy", "updatedAt"]
+    },
+    "GuruRecord": {
+      "title": "GuruRecord",
+      "description": "Teacher master record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "unit": { "type": "string", "enum": ["RA", "TPA"] },
+        "nip": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "role": { "type": "string", "maxLength": 80 },
+        "classGroup": { "type": "string", "maxLength": 32 },
+        "classGroups": {
+          "type": "array",
+          "description": "Optional list of multiple assigned classes or halaqoh (max 24 items, each max 32 chars)."
+        },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 160 },
+        "pin": { "type": "string", "maxLength": 12 },
+        "education": { "type": "string", "maxLength": 140 },
+        "status": { "type": "string", "enum": ["Aktif", "Nonaktif"] },
+        "photoUrl": { "type": "string", "maxLength": 160000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "name", "status", "updatedBy", "updatedAt"]
+    },
+    "AbsensiHarian": {
+      "title": "AbsensiHarian",
+      "description": "Daily and weekly student attendance records.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "unit": { "type": "string", "enum": ["RA", "TPA"] },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "maxLength": 32 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "studentId", "date", "status", "updatedBy", "updatedAt"]
+    },
+    "TagihanSpp": {
+      "title": "TagihanSpp",
+      "description": "Student tuition bills and inline Base64 (<80KB) Mandiri transfer proofs.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "unit": { "type": "string", "enum": ["RA", "TPA"] },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "maxLength": 80 },
+        "transferProofImage": { "type": "string", "maxLength": 140000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "studentId", "title", "amount", "status", "updatedBy", "updatedAt"]
+    },
+    "TabunganSantri": {
+      "title": "TabunganSantri",
+      "description": "Per-student savings balance summary.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "mandatoryBalance": { "type": "number" },
+        "dailyBalance": { "type": "number" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "studentId", "mandatoryBalance", "dailyBalance", "updatedBy", "updatedAt"]
+    },
+    "MutasiTabungan": {
+      "title": "MutasiTabungan",
+      "description": "Student savings deposit/withdrawal transaction entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "studentId", "amount", "updatedBy", "updatedAt"]
+    },
+    "BukuKasYayasan": {
+      "title": "BukuKasYayasan",
+      "description": "Foundation cashbook income/expense ledger entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "unit": { "type": "string", "enum": ["RA", "TPA"] },
+        "type": { "type": "string", "enum": ["Masuk", "Keluar"] },
+        "amount": { "type": "number" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "type", "amount", "updatedBy", "updatedAt"]
+    },
+    "Pengumuman": {
+      "title": "Pengumuman",
+      "description": "School announcement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "unit": { "type": "string", "enum": ["ALL", "RA", "TPA"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 4000 },
+        "date": { "type": "string", "maxLength": 32 },
+        "target": { "type": "string", "maxLength": 64 },
+        "author": { "type": "string", "maxLength": 140 },
+        "archived": { "type": "boolean" },
+        "archivedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "title", "content", "date", "target", "author", "updatedBy", "updatedAt"]
+    },
+    "KalenderAkademik": {
+      "title": "KalenderAkademik",
+      "description": "Academic calendar event or school holiday entry for RA Miftahul Jannah.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "unit": { "type": "string", "enum": ["ALL", "RA", "TPA"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "endDate": { "type": "string", "maxLength": 32 },
+        "category": { "type": "string", "maxLength": 64 },
+        "academicYear": { "type": "string", "maxLength": 32 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "target": { "type": "string", "maxLength": 64 },
+        "location": { "type": "string", "maxLength": 160 },
+        "isHoliday": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 140 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "workspaceId",
+        "title",
+        "description",
+        "startDate",
+        "endDate",
+        "category",
+        "academicYear",
+        "semester",
+        "target",
+        "isHoliday",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "Notifikasi": {
+      "title": "Notifikasi",
+      "description": "Cross-role real-time in-app notification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "unit": { "type": "string", "enum": ["ALL", "RA", "TPA"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "body": { "type": "string", "maxLength": 1000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "title", "body", "updatedBy", "updatedAt"]
+    },
+    "WaliAccount": {
+      "title": "WaliAccount",
+      "description": "Admin-managed parent/guardian portal account linked to one or more students.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["wali"] },
+        "studentIds": { "type": "array" },
+        "active": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "username", "email", "fullName", "role", "active", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "WorkspaceDomainMeta": {
+      "title": "WorkspaceDomainMeta",
+      "description": "Tracks one-time initialization and authoritative update timestamps per domain so deleted demo records never resurrect.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "initialized": { "type": "boolean" },
+        "itemCount": { "type": "number" },
+        "updatedAtMs": { "type": "number" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "initialized", "itemCount", "updatedAtMs", "updatedBy", "updatedAt"]
+    },
+    "GenericWorkspaceRecord": {
+      "title": "GenericWorkspaceRecord",
+      "description": "Structured supporting workspace record (izin_santri, jurnal_harian, kuitansi_pembayaran, pengaturan_yayasan, push_subscriptions).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Admin UID markers for elevated school governance."
+    },
+    "/app_meta/{metaId}": {
+      "schema": { "$ref": "#/entities/BootstrapMeta" },
+      "description": "One-time first-login bootstrap marker for staff_users."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Role-scoped user display profiles (no PII)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Owner/admin isolated PII such as email and phone."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/SchoolWorkspace" },
+      "description": "Parent workspace document for RA Miftahul Jannah."
+    },
+    "/workspaces/{workspaceId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/WorkspaceMember" },
+      "description": "Authorized role membership entries under a workspace."
+    },
+    "/workspaces/{workspaceId}/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/WorkspaceInvite" },
+      "description": "Admin-managed role invitations for cross-device Google/Email sign-in."
+    },
+    "/workspaces/{workspaceId}/domains/{domainId}": {
+      "schema": { "$ref": "#/entities/WorkspaceDomain" },
+      "description": "Legacy structured domain record lists."
+    },
+    "/staff_users/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffUser" },
+      "description": "Authorized Gmail staff and foundation account registry."
+    },
+    "/wali_accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/WaliAccount" },
+      "description": "Admin-managed parent/guardian account directory synchronized across devices."
+    },
+    "/workspace_domain_meta/{domainKey}": {
+      "schema": { "$ref": "#/entities/WorkspaceDomainMeta" },
+      "description": "Per-domain initialization and monotonic update metadata preventing demo resurrection."
+    },
+    "/santri/{studentId}": {
+      "schema": { "$ref": "#/entities/SantriRecord" },
+      "description": "Master student profiles and parent WA + 6-digit PIN credentials."
+    },
+    "/guru_ra/{teacherId}": {
+      "schema": { "$ref": "#/entities/GuruRecord" },
+      "description": "Teacher master records."
+    },
+    "/absensi_harian/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AbsensiHarian" },
+      "description": "Daily and weekly attendance records."
+    },
+    "/izin_santri/{leaveId}": {
+      "schema": { "$ref": "#/entities/GenericWorkspaceRecord" },
+      "description": "Parent-submitted sick/leave notices."
+    },
+    "/jurnal_harian/{journalId}": {
+      "schema": { "$ref": "#/entities/GenericWorkspaceRecord" },
+      "description": "Daily hafalan, iqra, and classroom learning journals."
+    },
+    "/tagihan_spp/{billId}": {
+      "schema": { "$ref": "#/entities/TagihanSpp" },
+      "description": "Tuition bills and inline <80 KB Base64 transfer proofs."
+    },
+    "/kuitansi_pembayaran/{receiptId}": {
+      "schema": { "$ref": "#/entities/GenericWorkspaceRecord" },
+      "description": "Issued digital receipts."
+    },
+    "/tabungan_santri/{savingsId}": {
+      "schema": { "$ref": "#/entities/TabunganSantri" },
+      "description": "Per-student savings balances."
+    },
+    "/mutasi_tabungan/{txId}": {
+      "schema": { "$ref": "#/entities/MutasiTabungan" },
+      "description": "Savings deposits and withdrawals."
+    },
+    "/buku_kas_yayasan/{entryId}": {
+      "schema": { "$ref": "#/entities/BukuKasYayasan" },
+      "description": "Foundation cashbook entries."
+    },
+    "/pengumuman/{announcementId}": {
+      "schema": { "$ref": "#/entities/Pengumuman" },
+      "description": "School announcements."
+    },
+    "/kalender_akademik/{eventId}": {
+      "schema": { "$ref": "#/entities/KalenderAkademik" },
+      "description": "School academic calendar events and scheduled holidays."
+    },
+    "/pengaturan_yayasan/{settingId}": {
+      "schema": { "$ref": "#/entities/GenericWorkspaceRecord" },
+      "description": "Leadership photos and school settings."
+    },
+    "/notifikasi/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notifikasi" },
+      "description": "Cross-role real-time notifications."
+    },
+    "/push_subscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/GenericWorkspaceRecord" },
+      "description": "Web Push subscriptions."
+    },
+    "/guru_tpa/{teacherId}": {
+      "schema": { "$ref": "#/entities/GuruRecord" },
+      "description": "Optional legacy TPA ustadz/teacher collection read during one-time unit migration."
+    },
+    "/kelas/{kelasId}": {
+      "schema": { "$ref": "#/entities/GenericWorkspaceRecord" },
+      "description": "Optional legacy class/halaqah registry scanned during one-time unit migration."
+    }
+  }
+}

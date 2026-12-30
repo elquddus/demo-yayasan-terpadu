@@ -1,0 +1,29 @@
+{
+  "id": "/",
+  "name": "Yayasan Cendekia Nusantara (Mode Demo)",
+  "short_name": "Cendekia Demo",
+  "description": "Portal Pendidikan Terpadu Unit RA & TPA Yayasan Cendekia Nusantara — Mencetak Generasi Qur'ani & Berakhlak Mulia (Simulasi Mode Demo).",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "theme_color": "#0F2A4A",
+  "background_color": "#FDFBF7",
+  "lang": "id",
+  "dir": "ltr",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/logo-cendekia.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo-cendekia.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

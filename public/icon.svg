@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="mjNavyBg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E4480"/>
+      <stop offset="52%" stop-color="#1B3B6F"/>
+      <stop offset="100%" stop-color="#10254A"/>
+    </linearGradient>
+    <linearGradient id="mjGold" x1="256" y1="184" x2="256" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="48%" stop-color="#EAB308"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+    <pattern id="islamicStar" width="88" height="88" patternUnits="userSpaceOnUse">
+      <g fill="none" stroke="#F3E5B8" stroke-opacity="0.16" stroke-width="1.2">
+        <path d="M44 6 L52.5 35.5 L82 44 L52.5 52.5 L44 82 L35.5 52.5 L6 44 L35.5 35.5 Z"/>
+        <path d="M18 18 L44 26.5 L70 18 L61.5 44 L70 70 L44 61.5 L18 70 L26.5 44 Z"/>
+        <circle cx="44" cy="44" r="6"/>
+        <path d="M0 0 L18 18 M88 0 L70 18 M0 88 L18 70 M88 88 L70 70"/>
+      </g>
+    </pattern>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#mjNavyBg)"/>
+  <rect width="512" height="512" rx="112" fill="url(#islamicStar)"/>
+  <!-- Islamic Gateway / Mihrab Dome Arch -->
+  <path d="M162 276V248C162 232 172 220 185 215C180 184 198 156 228 140C241 133 250 124 256 114C262 124 271 133 284 140C314 156 332 184 327 215C340 220 350 232 350 248V276" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Outer Open Book Frame -->
+  <path d="M114 352L148 286L172 290M398 352L364 286L340 290" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M114 352C168 356 218 370 246 392C252 397 260 397 266 392C294 370 344 356 398 352" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Open Book Pages -->
+  <path d="M180 268C214 274 238 286 250 306V366C228 346 196 334 154 326L180 268Z" fill="#FFFFFF"/>
+  <path d="M332 268C298 274 274 286 262 306V366C284 346 316 334 358 326L332 268Z" fill="#FFFFFF"/>
+  <!-- Golden Academic Star & Tassel -->
+  <path d="M256 184L269 216L304 218L277 240L286 274L256 256L226 274L235 240L208 218L243 216L256 184Z" fill="url(#mjGold)"/>
+  <rect x="251" y="256" width="10" height="26" rx="5" fill="#D97706"/>
+  <circle cx="256" cy="284" r="9" fill="#FBBF24"/>
+  <path d="M248 292L242 332C242 337 248 340 256 340C264 340 270 337 270 332L264 292H248Z" fill="url(#mjGold)"/>
+</svg>

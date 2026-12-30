@@ -1,0 +1,10 @@
+{
+  "name": "Demo Yayasan \u0026 Sekolah Terpadu",
+  "description": "​Aplikasi simulasi (demo) manajemen yayasan dan sekolah terpadu (RA/TPA/Madrasah). Menggunakan data fiktif untuk mencoba fitur absensi harian, catatan mengaji/hafalan, pencatatan SPP, serta portal wali murid.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
